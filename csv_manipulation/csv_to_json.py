@@ -13,7 +13,7 @@ this_dir = os.path.dirname(__file__)
 
 read_rows = []
 with open(
-    os.path.join(this_dir, "../data/csv/corrected.csv"), "r", encoding="latin-1"
+    os.path.join(this_dir, "../data/csv/corrected.csv"), "r", encoding="utf-8"
 ) as csvfile:
     reader = csv.DictReader(csvfile)
     for row in reader:

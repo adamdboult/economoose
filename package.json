@@ -4,9 +4,9 @@
     "angular-route": "^1.8.3",
     "bootstrap": "^5.3.8",
     "d3": "^7.9.0",
-    "express": "^4.22.2",
+    "express": "^4.22.3",
     "mathjax": "^3.2.2",
-    "mongoose": "^8.24.4",
+    "mongoose": "^8.24.7",
     "pug": "^3.0.4"
   },
   "devDependencies": {
@@ -15,6 +15,6 @@
     "eslint": "^9.39.5",
     "globals": "^16.5.0",
     "npm-check-updates": "^17.1.18",
-    "prettier": "^3.9.6"
+    "prettier": "^3.9.10"
   }
 }

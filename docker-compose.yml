@@ -4,10 +4,9 @@ services:
     build:
       context: ./
       dockerfile: ./docker/web/Dockerfile
-      network: host
     restart: unless-stopped
     ports:
-      - "3123:80"
+      - "127.0.0.1:3123:80"
     depends_on:
       - economoose-mongo
   economoose-mongo:
@@ -16,6 +15,9 @@ services:
     command: mongod --port 27017 --bind_ip 0.0.0.0
     restart: unless-stopped
     volumes:
-      - /data/db/economoose_mongo:/data/db
+      - mongo_data:/data/db
     expose:
       - "27017"
+volumes:
+  mongo_data:
+    name: economoose_mongo_data

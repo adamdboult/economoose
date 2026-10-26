@@ -89,7 +89,12 @@ console.log("finished test");
 
 db.collection("jsonalls")
   .drop()
-  .then(() => {
+  .catch((err) => {
+    // On an empty database the collection doesn't exist yet, and Mongo 4 reports that as an error ("ns not found").
+    // That's fine: there's nothing to delete, so carry on and import. Any other error still stops the import.
+    if (err.codeName !== "NamespaceNotFound") throw err;
+  })
+  .then(() => {  
     // We'll store promises for each valid insert
     const insertPromises = [];
 

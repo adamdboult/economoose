@@ -37,5 +37,5 @@ COPY . .
 
 RUN make
 
-CMD [ "node", "server.js", "80", "economoose-mongo", "27017" ]
+CMD [ "node", "server.js", "8080", "economoose-mongo", "27017" ]
 

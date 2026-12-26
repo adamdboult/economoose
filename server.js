@@ -94,7 +94,7 @@ db.collection("jsonalls")
     // That's fine: there's nothing to delete, so carry on and import. Any other error still stops the import.
     if (err.codeName !== "NamespaceNotFound") throw err;
   })
-  .then(() => {  
+  .then(() => {
     // We'll store promises for each valid insert
     const insertPromises = [];
 

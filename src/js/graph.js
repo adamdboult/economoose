@@ -5,319 +5,118 @@ export const state = {
   lineTypes: ["None", "Linear", "Exponential"],
   lineType: "Linear",
 };
-state.updateGraph = function (seriesUsed, secondSeriesUsed, dotSeriesUsed) {
-  var i;
-  var j;
-  state.seriesUsed = [];
+const averages = ["X-axis average", "Y-axis average"];
+state.statsNames = [
+  [],
+  [...averages, "Slope (m)", "Intercept (c)"],
+  [
+    ...averages,
+    "Exponent (b)",
+    "Intercept (a)",
+    "Adjustment for negative values (c)",
+  ],
+];
 
-  for (i = 0; i < seriesUsed.length; i++) {
-    if (seriesUsed[i] > -1) {
-      if (state.seriesUsed.indexOf(seriesUsed[i]) === -1) {
-        state.seriesUsed.push(seriesUsed[i]);
-      }
-    }
-  }
-  for (i = 0; i < secondSeriesUsed.length; i++) {
-    if (secondSeriesUsed[i] > -1) {
-      if (state.seriesUsed.indexOf(secondSeriesUsed[i]) === -1) {
-        state.seriesUsed.push(secondSeriesUsed[i]);
-      }
-    }
-  }
-  for (i = 0; i < dotSeriesUsed.length; i++) {
-    if (dotSeriesUsed[i] > -1) {
-      if (state.seriesUsed.indexOf(dotSeriesUsed[i]) === -1) {
-        state.seriesUsed.push(dotSeriesUsed[i]);
-      }
-    }
-  }
+function value(series, key) {
+  return series
+    ? parseFloat(String(series.data[key]).replace(",", ""))
+    : parseFloat(key);
+}
 
-  state.points = [];
-
-  state.seriesNameX = [];
-  state.seriesNameY = [];
-  state.seriesNameDot = [];
+state.updateGraph = function (ys, xs, sizes) {
+  const series = state.localSeries;
+  state.seriesUsed = [
+    ...new Set([...ys, ...xs, ...sizes].filter((i) => i >= 0)),
+  ];
+  const axisX = [],
+    axisY = [];
   state.legendText = [];
-  var axisX = [];
-  var axisY = [];
-  var addToData = function (arrPointx, arrPointy, arrPointSize) {
-    if ([arrPointy, arrPointx, arrPointSize].every(Number.isFinite)) {
-      var arrPoint = [
-        arrPointx,
-        arrPointy,
-        arrPointSize,
-        state.seriesNameX[i],
-        state.seriesNameY[i],
-        state.seriesNameDot[i],
+  state.points = ys.map((index, i) => {
+    const y = series[index],
+      x = series[xs[i]],
+      size = series[sizes[i]];
+    const base = y ?? x;
+    if (!base) return [];
+    const units = base.filter[xUnits];
+    axisX.push(x ? x.filter.Units : units);
+    axisY.push(y ? y.filter.Units : units);
+    // Size -2 means fixed dots, -1 uses the observation key.
+    const fixed = sizes[i] === -2;
+    const sizeName = fixed ? undefined : (size?.label ?? units);
+    const label = [y?.label, x?.label].filter(Boolean).join(" against ");
+    state.legendText.push(fixed ? label : label + ", sizes from " + sizeName);
+
+    const points = [];
+    for (const key of Object.keys(base.data)) {
+      const values = [
+        value(x, key),
+        value(y, key),
+        fixed ? 25 : value(size, key),
       ];
-      state.points[state.points.length - 1].push(arrPoint); //findme
+      if (values.every(Number.isFinite))
+        points.push([
+          ...values,
+          x?.label ?? units,
+          y?.label ?? units,
+          sizeName,
+        ]);
     }
-  };
-  for (i = 0; i < seriesUsed.length; i++) {
-    var valuesx = "";
-    var valuesy = "";
-    var valuesDot = "";
-    var secondSeriesDataExist = secondSeriesUsed[i] > -1;
-    var firstSeriesDataExist = seriesUsed[i] > -1;
+    return points;
+  });
 
-    if (secondSeriesDataExist) {
-      valuesx = state.localSeries[secondSeriesUsed[i]].data;
-      axisX.push(state.localSeries[secondSeriesUsed[i]].filter.Units);
-      state.seriesNameX[i] = state.localSeries[secondSeriesUsed[i]].label;
-    } else if (firstSeriesDataExist) {
-      axisX.push(state.localSeries[seriesUsed[i]].filter[xUnits]);
-      state.seriesNameX[i] = state.localSeries[seriesUsed[i]].filter[xUnits];
-    }
-    if (firstSeriesDataExist) {
-      valuesy = state.localSeries[seriesUsed[i]].data;
-      axisY.push(state.localSeries[seriesUsed[i]].filter.Units);
-      state.seriesNameY[i] = state.localSeries[seriesUsed[i]].label;
-    } else if (secondSeriesDataExist) {
-      axisY.push(state.localSeries[secondSeriesUsed[i]].filter[xUnits]);
-      state.seriesNameY[i] =
-        state.localSeries[secondSeriesUsed[i]].filter[xUnits];
-    }
-
-    if (dotSeriesUsed[i] > -1) {
-      valuesDot = state.localSeries[dotSeriesUsed[i]].data;
-      state.seriesNameDot[i] = state.localSeries[dotSeriesUsed[i]].label;
-    } else if (dotSeriesUsed[i] === -1) {
-      state.seriesNameDot[i] =
-        state.localSeries[
-          firstSeriesDataExist ? seriesUsed[i] : secondSeriesUsed[i]
-        ].filter[xUnits];
-    }
-
-    if (secondSeriesDataExist + firstSeriesDataExist > 0) {
-      state.points.push([]);
-      var legText = "";
-      if (state.localSelectionY[i] !== -1) {
-        legText += state.seriesNameY[i];
-      }
-      if (state.localSelectionX[i] !== -1) {
-        if (state.localSelectionY[i] !== -1) {
-          legText += " against ";
-        }
-        legText += state.seriesNameX[i];
-      }
-      if (dotSeriesUsed[i] > -2) {
-        legText += ", sizes from ";
-        legText += state.seriesNameDot[i];
-      }
-      state.legendText.push(legText);
-    }
-    var arrPointx;
-    var arrPointy;
-    var arrPointDot;
-    //findme
-    if (valuesy !== "") {
-      for (const key in valuesy) {
-        arrPointy = parseFloat(String(valuesy[key]).replace(",", ""));
-        if (secondSeriesUsed[i] === -1) {
-          arrPointx = parseFloat(key);
-        } else {
-          arrPointx = parseFloat(String(valuesx[key]).replace(",", ""));
-        }
-
-        if (valuesDot !== "") {
-          arrPointDot = parseFloat(String(valuesDot[key]).replace(",", ""));
-        } else if (dotSeriesUsed[i] === -1) {
-          arrPointDot = parseFloat(key);
-        } else {
-          arrPointDot = 25;
-        }
-        addToData(arrPointx, arrPointy, arrPointDot);
-      }
-    } else if (valuesx !== "") {
-      for (const key in valuesx) {
-        arrPointx = parseFloat(String(valuesx[key]).replace(",", ""));
-        arrPointy = parseFloat(key);
-
-        if (valuesDot !== "") {
-          arrPointDot = parseFloat(String(valuesDot[key]).replace(",", ""));
-        } else if (dotSeriesUsed[i] === -1) {
-          arrPointDot = parseFloat(key);
-        } else {
-          arrPointDot = 25;
-        }
-
-        addToData(arrPointx, arrPointy, arrPointDot);
-      }
-    }
-  }
-
-  var dotArray = [];
-  var dotMin;
-  var dotMax;
-  var dotLowerRatio = 1;
-  var dotUpperRatio = 100;
-  state.dotRatio = [];
-  state.dotShift = [];
-  for (i = 0; i < seriesUsed.length; i++) {
-    dotArray[i] = [];
-    for (j = 0; j < state.points[i].length; j++) {
-      dotArray[i].push(state.points[i][j][2]);
-    }
-    dotMin = Math.min.apply(null, dotArray[i]);
-    dotMax = Math.max.apply(null, dotArray[i]);
-    state.dotRatio[i] = 1;
-    state.dotShift[i] = 0;
-    if (dotMax > dotMin) {
-      state.dotRatio[i] = (dotUpperRatio - dotLowerRatio) / (dotMax - dotMin);
-      state.dotShift[i] = dotLowerRatio - dotMin * state.dotRatio[i];
-    }
-  }
-
-  state.dataExistError = 0;
-  if (
-    axisX.length !== seriesUsed.length ||
-    state.points.some((points) => !points.length)
-  ) {
-    state.dataExistError = 1;
-    return;
-  }
-
-  state.yAxisName = axisY[0];
+  state.dataExistError = state.points.some((points) => !points.length);
+  if (state.dataExistError) return;
   state.xAxisName = axisX[0];
-  state.xAxisProblem = 0;
-  state.yAxisProblem = 0;
-  for (i = 0; i < axisY.length; i++) {
-    if (axisY[i] !== axisY[0]) {
-      state.yAxisProblem = 1;
-    }
-  }
-
-  for (i = 0; i < axisX.length; i++) {
-    if (axisX[i] !== axisX[0]) {
-      state.xAxisProblem = 1;
-    }
-  }
-
-  state.statsNames = [];
-  state.statsNames[1] = [];
-  state.statsNames[1].push("X-axis average");
-  state.statsNames[1].push("Y-axis average");
-  state.statsNames[1].push("Slope (m)");
-  state.statsNames[1].push("Intercept (c)");
-
-  state.statsNames[2] = [];
-  state.statsNames[2].push("X-axis average");
-  state.statsNames[2].push("Y-axis average");
-  state.statsNames[2].push("Exponent (b)");
-  state.statsNames[2].push("Intercept (a)");
-  state.statsNames[2].push("Adjustment for negative values (c)");
-
-  state.statsData = [];
-
-  state.xAverage = [];
-  state.yAverage = [];
-  state.bHat = [];
-  state.intercept = [];
-
-  state.lineData = [];
-
-  state.lnyAverage = [];
-  state.expbHat = [];
-  state.expintercept = [];
-  for (i = 0; i < state.points.length; i++) {
-    var xTotal = 0;
-    var yTotal = 0;
-    var xxTotal = 0;
-    var xyTotal = 0;
-
-    var nCount = 0;
-    var lnyTotal = 0;
-
-    var xlnyTotal = 0;
-    var xArray = [];
-    var yArray = [];
-    for (j = 0; j < state.points[i].length; j++) {
-      xTotal += state.points[i][j][0];
-      yTotal += state.points[i][j][1];
-      xxTotal += state.points[i][j][0] * state.points[i][j][0];
-      xyTotal += state.points[i][j][0] * state.points[i][j][1];
-
-      nCount++;
-      xArray.push(state.points[i][j][0]);
-      yArray.push(state.points[i][j][1]);
-    }
-
-    var lnymin = 1;
-    var lnyOffset = Math.max.apply(null, [
-      0,
-      lnymin - Math.min.apply(null, yArray),
-    ]);
-    for (j = 0; j < state.points[i].length; j++) {
-      lnyTotal += Math.log(state.points[i][j][1] + lnyOffset);
-
-      xlnyTotal +=
-        Math.log(state.points[i][j][1] + lnyOffset) * state.points[i][j][0];
-    }
-
-    state.statsData[i] = [];
-
-    state.xAverage[i] = xTotal / nCount;
-    state.yAverage[i] = yTotal / nCount;
-    state.bHat[i] =
-      (xyTotal - (xTotal * yTotal) / nCount) /
-      (xxTotal - (xTotal * xTotal) / nCount);
-    state.intercept[i] = state.yAverage[i] - state.bHat[i] * state.xAverage[i];
-
-    state.statsData[i][1] = [];
-
-    state.statsData[i][1].push(state.xAverage[i]);
-    state.statsData[i][1].push(state.yAverage[i]);
-    state.statsData[i][1].push(state.bHat[i]);
-    state.statsData[i][1].push(state.intercept[i]);
-
-    state.lnyAverage[i] = lnyTotal / nCount;
-
-    state.expbHat[i] =
-      (xlnyTotal - (xTotal * lnyTotal) / nCount) /
-      (xxTotal - (xTotal * xTotal) / nCount);
-
-    state.expintercept[i] =
-      state.lnyAverage[i] - state.expbHat[i] * state.xAverage[i];
-
-    state.statsData[i][2] = [];
-
-    state.statsData[i][2].push(state.xAverage[i]);
-    state.statsData[i][2].push(state.yAverage[i]);
-    state.statsData[i][2].push(state.expbHat[i]);
-    state.statsData[i][2].push(state.expintercept[i]);
-
-    state.statsData[i][2].push(lnyOffset);
-
-    state.lineData[i] = [];
-    state.lineData[i][0] = [];
-    state.lineData[i][1] = [];
-    state.lineData[i][2] = [];
-    var linePoint;
-    var lineFidelity = 100;
-    for (j = 0; j <= lineFidelity; j++) {
-      var xLinePoint =
-        Math.min.apply(null, xArray) * ((lineFidelity - j) / lineFidelity) +
-        Math.max.apply(null, xArray) * (j / lineFidelity);
-
-      linePoint = [xLinePoint, state.bHat[i] * xLinePoint + state.intercept[i]];
-
-      state.lineData[i][1].push(linePoint);
-
-      linePoint = [
-        xLinePoint,
-        Math.exp(state.expintercept[i]) *
-          Math.exp(state.expbHat[i] * xLinePoint) -
-          lnyOffset,
-      ];
-
-      state.lineData[i][2].push(linePoint);
-    }
-  }
-
-  if (state.dataExistError === 0) {
-    state.drawGraph();
-  }
+  state.yAxisName = axisY[0];
+  state.xAxisProblem = new Set(axisX).size > 1;
+  state.yAxisProblem = new Set(axisY).size > 1;
+  state.lineMatch = state.lineTypes.indexOf(state.lineType);
+  state.statsData = state.points.map((points) =>
+    regression(points, state.lineType),
+  );
+  state.drawGraph();
 };
+
+// Both fits use least squares. Shift the exponential response to at least 1 before taking logs.
+function regression(points, type) {
+  if (type === "None") return { line: [] };
+  const exponential = type === "Exponential";
+  const offset = exponential
+    ? Math.max(0, 1 - Math.min(...points.map((p) => p[1])))
+    : 0;
+  let sumX = 0,
+    sumY = 0,
+    sumXX = 0,
+    sumXY = 0,
+    sumResponse = 0;
+  let min = Infinity,
+    max = -Infinity;
+  for (const [x, y] of points) {
+    const response = exponential ? Math.log(y + offset) : y;
+    min = Math.min(min, x);
+    max = Math.max(max, x);
+    sumX += x;
+    sumY += y;
+    sumXX += x * x;
+    sumXY += x * response;
+    sumResponse += response;
+  }
+  const n = points.length;
+  const slope =
+    (sumXY - (sumX * sumResponse) / n) / (sumXX - (sumX * sumX) / n);
+  const intercept = sumResponse / n - slope * (sumX / n);
+  const stats = [sumX / n, sumY / n, slope, intercept];
+  if (exponential) stats.push(offset);
+  const line = [];
+  for (let i = 0; i <= 100; i++) {
+    const x = min * ((100 - i) / 100) + max * (i / 100);
+    const y = exponential
+      ? Math.exp(intercept) * Math.exp(slope * x) - offset
+      : slope * x + intercept;
+    line.push([x, y]);
+  }
+  return { stats, line };
+}
 
 // Use powers of ten with 1, 2 or 5 subdivisions. Index-based ticks avoid
 // accumulating floating point error across the axis.
@@ -351,7 +150,6 @@ state.drawGraph = function () {
   const container = document.getElementById("chartdiv");
   const tooltip = document.getElementById("point");
   tooltip.style.opacity = 0;
-  state.lineMatch = state.lineTypes.indexOf(state.lineType);
   const lines = state.legendText.map((name, i) => ({
     name,
     stroke: colour(i),
@@ -429,7 +227,7 @@ state.drawGraph = function () {
   state.points.forEach((points, i) => {
     const stroke = lines[i].stroke;
     // The regression calculation already samples the curve at 101 positions.
-    const fit = state.lineData[i][state.lineMatch];
+    const fit = state.statsData[i].line;
     if (
       fit.length &&
       fit.every(([a, b]) => Number.isFinite(x(a)) && Number.isFinite(y(b)))
@@ -443,8 +241,11 @@ state.drawGraph = function () {
         "pointer-events": "none",
       });
     }
+    const sizes = points.map((point) => point[2]);
+    const min = Math.min(...sizes),
+      max = Math.max(...sizes);
     for (const [a, b, size, xName, yName, sizeName] of points) {
-      const area = size * state.dotRatio[i] + state.dotShift[i];
+      const area = max > min ? 1 + (99 * (size - min)) / (max - min) : size;
       const dot = add(svg, "circle", {
         cx: x(a),
         cy: y(b),
@@ -485,98 +286,30 @@ state.drawGraph = function () {
   );
 };
 
-state.JSONToCSVConvertor = function () {
-  var arrData = state.localSeries;
-
-  var i, j;
-  var CSV = "";
-  var row = "";
-  var lengthCheckArr = [];
-  var filterLengthArray = [];
-  var noteLengthArray = [];
-
-  for (i = 0; i < arrData.length; i++) {
-    if (arrData[i].data !== -1) {
-      row += '"' + arrData[i].filter[xUnits] + '","' + arrData[i].label + '",,';
-
-      lengthCheckArr.push(parseInt(Object.keys(arrData[i].data).length));
-
-      var filterInstanceLength = 0;
-      filterInstanceLength = Object.keys(arrData[i].filter).length;
-      filterLengthArray.push(filterInstanceLength);
-
-      var noteInstanceLength = 0;
-      noteInstanceLength = Object.keys(arrData[i].note).length;
-      noteLengthArray.push(noteInstanceLength);
-    }
+state.downloadCSV = function () {
+  const series = state.localSeries.filter((item) => item.data !== -1);
+  const pair = (key, value) =>
+    `"${String(key).replaceAll('"', '""')}","${String(value).replaceAll('"', '""')}",,`;
+  const rows = [
+    series.map((item) => pair(item.filter[xUnits], item.label)).join(""),
+  ];
+  for (const field of ["data", "filter", "note"]) {
+    const columns = series.map((item) => Object.entries(item[field]));
+    const length = Math.max(...columns.map((column) => column.length));
+    for (let i = 0; i < length; i++)
+      rows.push(
+        columns.map((column) => pair(...(column[i] ?? ["", ""]))).join(""),
+      );
+    if (field === "data") rows.push("");
   }
-  CSV += row + "\r\n";
-
-  var lengthCheck = Math.max.apply(null, lengthCheckArr);
-
-  for (i = 0; i < lengthCheck; i++) {
-    row = "";
-    for (j = 0; j < arrData.length; j++) {
-      if (arrData[j].data !== -1) {
-        row +=
-          '"' +
-          Object.keys(arrData[j].data)[i] +
-          '","' +
-          arrData[j].data[Object.keys(arrData[j].data)[i]] +
-          '",,';
-      }
-    }
-    CSV += row + "\r\n";
-  }
-  CSV += "\r\n";
-  var filterLength = Math.max.apply(null, filterLengthArray);
-
-  for (i = 0; i < filterLength; i++) {
-    row = "";
-    for (j = 0; j < arrData.length; j++) {
-      if (arrData[j].data !== -1) {
-        row +=
-          '"' +
-          Object.keys(arrData[j].filter)[i] +
-          '","' +
-          arrData[j].filter[Object.keys(arrData[j].filter)[i]] +
-          '",,';
-      }
-    }
-    CSV += row + "\r\n";
-  }
-
-  var noteLength = Math.max.apply(null, noteLengthArray);
-
-  for (i = 0; i < noteLength; i++) {
-    row = "";
-    for (j = 0; j < arrData.length; j++) {
-      if (arrData[j].data !== -1) {
-        row +=
-          '"' +
-          Object.keys(arrData[j].note)[i] +
-          '","' +
-          arrData[j].note[Object.keys(arrData[j].note)[i]] +
-          '",,';
-      }
-    }
-    CSV += row + "\r\n";
-  }
-
-  var fileName = "";
-  var ReportTitle = "EconoMoose data";
-  fileName += ReportTitle.replace(/ /g, "_");
-
-  var uri = "data:text/csv;charset=utf-8," + encodeURIComponent(CSV);
-
-  var link = document.createElement("a");
-  link.href = uri;
-
-  link.download = fileName + ".csv";
-  document.body.appendChild(link);
+  const link = document.createElement("a");
+  link.href =
+    "data:text/csv;charset=utf-8," +
+    encodeURIComponent(rows.join("\r\n") + "\r\n");
+  link.download = "EconoMoose_data.csv";
   link.click();
-  document.body.removeChild(link);
 };
+
 export function downloadGraph() {
   const svg = document.querySelector("#chartdiv svg");
   if (!svg) return;

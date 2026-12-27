@@ -217,7 +217,7 @@ function renderAnalysis() {
     state.statsNames[state.lineMatch].forEach((name, i) => {
       const row = body.insertRow();
       row.insertCell().textContent = name;
-      row.insertCell().textContent = data[state.lineMatch][i].toFixed(3);
+      row.insertCell().textContent = data.stats[i].toFixed(3);
     });
     section.append(table);
     stats.append(section);
@@ -231,10 +231,8 @@ function redraw() {
     rows.map((row) =>
       row[key] === -2 ? -2 : series.findIndex((item) => item._id === row[key]),
     );
-  state.localSelectionY = rows.map((row) => row.y);
-  state.localSelectionX = rows.map((row) => row.x);
   if (rows.some((row) => row.x === -1 && row.y === -1)) {
-    state.dataExistError = 1;
+    state.dataExistError = true;
     state.seriesUsed = [];
   } else state.updateGraph(indices("y"), indices("x"), indices("size"));
   byId("details").replaceChildren(
@@ -258,14 +256,14 @@ byId("addSeries").onclick = () => {
   rows.push({ ...rows[0] });
   redraw();
 };
-byId("csv").onclick = () => state.JSONToCSVConvertor();
+byId("csv").onclick = state.downloadCSV;
 byId("png").onclick = downloadGraph;
 fill(byId("lineType"), state.lineTypes, state.lineType, (value) => {
   state.lineType = value;
   redraw();
 });
 window.addEventListener("resize", () => {
-  if (state.dataExistError === 0) state.drawGraph();
+  if (state.points && !state.dataExistError) state.drawGraph();
 });
 get("/path/a")
   .then((data) => {

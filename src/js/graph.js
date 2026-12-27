@@ -220,9 +220,6 @@ state.updateGraph = function (seriesUsed, secondSeriesUsed, dotSeriesUsed) {
   state.statsNames[2].push("Intercept (a)");
   state.statsNames[2].push("Adjustment for negative values (c)");
 
-  state.statsFormula = [""];
-  state.statsFormula[1] = "y=mx+c";
-  state.statsFormula[2] = "y=ae^{bx}-c";
 
   state.statsData = [];
 
@@ -543,7 +540,6 @@ state.drawGraph = function () {
   yGridAppend.selectAll(".grid .tick").call(applyStyles, gridTickStyle);
 
   state.lineMatch = state.lineTypes.indexOf(state.lineType);
-  state.modelFormula = "\\(" + state.statsFormula[state.lineMatch] + "\\)";
 
   var line = d3
     .line()

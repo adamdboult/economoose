@@ -1,6 +1,7 @@
 extends templates/header.pug
 
 block content
+	script(src="/packages/d3/d3.js")
 	script(type="module", src="/js/coreData.js")
 	.container
 		p#feedback(role="alert")

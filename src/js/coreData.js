@@ -198,19 +198,13 @@ function renderAxes() {
     axes.append(group);
   });
 }
-let typesetting = Promise.resolve();
 function renderAnalysis() {
   const formula = byId("formula");
-  const model = state.lineMatch ? state.modelFormula : "";
-  typesetting = typesetting
-    .then(async () => {
-      const math = window.MathJax;
-      await math?.startup?.promise;
-      math?.typesetClear?.([formula]);
-      formula.textContent = model;
-      if (model) await math?.typesetPromise?.([formula]);
-    })
-    .catch(report);
+  formula.replaceChildren();
+  if (state.lineType === "Linear") formula.append("y = mx + c");
+  if (state.lineType === "Exponential") {
+    formula.append("y = ae", element("sup", "bx"), " − c");
+  }
   const stats = byId("stats");
   stats.replaceChildren();
   if (!state.lineMatch) return;

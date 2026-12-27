@@ -1,23 +1,10 @@
+import { add, chart, colour, grid, legend, scale } from "./svg.js";
 export const xUnits = "Dependent Units";
 export const state = {
   localSeries: [],
   lineTypes: ["None", "Linear", "Exponential"],
   lineType: "Linear",
 };
-state.addColour = function () {
-  var i, j;
-  var colMin = 50;
-  var colMax = 200;
-  state.d3colours = [];
-  for (i = 0; i < state.points.length; i++) {
-    var colArr = [];
-    for (j = 0; j < 3; j++) {
-      colArr.push(colMin + Math.random() * (colMax - colMin));
-    }
-    state.d3colours.push(d3.rgb(colArr[0], colArr[1], colArr[2]));
-  }
-};
-
 state.updateGraph = function (seriesUsed, secondSeriesUsed, dotSeriesUsed) {
   var i;
   var j;
@@ -54,7 +41,7 @@ state.updateGraph = function (seriesUsed, secondSeriesUsed, dotSeriesUsed) {
   var axisX = [];
   var axisY = [];
   var addToData = function (arrPointx, arrPointy, arrPointSize) {
-    if (!isNaN(arrPointy) && !isNaN(arrPointx) && !isNaN(arrPointSize)) {
+    if ([arrPointy, arrPointx, arrPointSize].every(Number.isFinite)) {
       var arrPoint = [
         arrPointx,
         arrPointy,
@@ -220,7 +207,6 @@ state.updateGraph = function (seriesUsed, secondSeriesUsed, dotSeriesUsed) {
   state.statsNames[2].push("Intercept (a)");
   state.statsNames[2].push("Adjustment for negative values (c)");
 
-
   state.statsData = [];
 
   state.xAverage = [];
@@ -333,384 +319,170 @@ state.updateGraph = function (seriesUsed, secondSeriesUsed, dotSeriesUsed) {
   }
 };
 
+// Use powers of ten with 1, 2 or 5 subdivisions. Index-based ticks avoid
+// accumulating floating point error across the axis.
+function ticks(min, max, count, project) {
+  if (min === max) return [[project(min), String(min)]];
+  const raw = (max - min) / count;
+  const unit = 10 ** Math.floor(Math.log10(raw));
+  const step = unit * ([1, 2, 5, 10].find((n) => n * unit >= raw) || 10);
+  const start = Math.ceil(min / step);
+  const end = Math.floor(max / step);
+  const result = [];
+  for (let i = 0; i <= Math.min(end - start, count + 1); i++) {
+    const value = (start + i) * step;
+    let label = String(Number(value.toPrecision(10)));
+    if (label.length > 8) label = value.toExponential(2);
+    result.push([project(value), label]);
+  }
+  if (
+    result.length < 2 ||
+    new Set(result.map((tick) => tick[1])).size !== result.length
+  ) {
+    return [
+      [project(min), String(min)],
+      [project(max), String(max)],
+    ];
+  }
+  return result;
+}
+
 state.drawGraph = function () {
-  state.addColour();
-  state.dataExistError = 0;
-
-  document.getElementById("chartdiv").innerHTML = "";
-  var div = d3.select("#point").style("opacity", 0);
-  state.xlabel = [];
-  var xlabellength = 70;
-  var spacecountx = [];
-  var labelLeftX = state.xAxisName || "";
-  while (labelLeftX.indexOf(" ") > 0) {
-    spacecountx.push(labelLeftX.indexOf(" ") + 1);
-    labelLeftX = labelLeftX.substring(spacecountx[spacecountx.length - 1]);
-  }
-
-  labelLeftX = state.xAxisName || "";
-
-  var xlencount = 0;
-  var wordcount = 0;
-
-  while (labelLeftX.length > 0) {
-    if (spacecountx[wordcount] > 0) {
-      xlencount = xlencount + spacecountx[wordcount];
-      wordcount = wordcount + 1;
-      if (xlencount > xlabellength) {
-        state.xlabel.push(labelLeftX.substring(0, xlencount));
-        labelLeftX = labelLeftX.substring(xlencount);
-      }
-    } else {
-      state.xlabel.push(labelLeftX);
-      labelLeftX = "";
-    }
-  }
-
-  state.ylabel = [];
-  var ylabellength = 60;
-  var spacecounty = [];
-  var labelLeftY = state.yAxisName || "";
-
-  while (labelLeftY.indexOf(" ") > 0) {
-    spacecounty.push(labelLeftY.indexOf(" ") + 1);
-    labelLeftY = labelLeftY.substring(spacecounty[spacecounty.length - 1]);
-  }
-
-  labelLeftY = state.yAxisName || "";
-  var ylencount = 0;
-  wordcount = 0;
-  while (labelLeftY.length > 0) {
-    if (spacecounty[wordcount] > 0) {
-      ylencount = ylencount + spacecounty[wordcount];
-      wordcount = wordcount + 1;
-      if (ylencount > ylabellength) {
-        state.ylabel.push(labelLeftY.substring(0, ylencount));
-        labelLeftY = labelLeftY.substring(ylencount);
-      }
-    } else {
-      state.ylabel.push(labelLeftY);
-      labelLeftY = "";
-    }
-  }
-
-  var w = document.getElementById("main").clientWidth;
-
-  var h = w * (5 / 8) + state.localSelectionY.length * 20;
-
-  var paddingmarginxleft = w / 15 + state.ylabel.length * 15;
-  var paddingmarginxright = w / 15;
-  var paddingmarginytop = h / 15;
-  var paddingmarginybottom =
-    (h - state.localSelectionY.length * 20) / 10 +
-    state.xlabel.length * 15 +
-    state.localSelectionY.length * 20;
-
-  var xMinArray = [];
-  var xMaxArray = [];
-  var yMinArray = [];
-  var yMaxArray = [];
-  var i;
-  for (i = 0; i < state.points.length; i++) {
-    xMinArray.push(
-      d3.min(state.points[i], function (d) {
-        return d[0];
-      }),
-    );
-    xMaxArray.push(
-      d3.max(state.points[i], function (d) {
-        return d[0];
-      }),
-    );
-    yMinArray.push(
-      d3.min(state.points[i], function (d) {
-        return d[1];
-      }),
-    );
-    yMaxArray.push(
-      d3.max(state.points[i], function (d) {
-        return d[1];
-      }),
-    );
-  }
-  var xMin = d3.min(xMinArray);
-  var xMax = d3.max(xMaxArray);
-  var yMin = d3.min(yMinArray);
-  var yMax = d3.max(yMaxArray);
-
-  var xDomain = [xMin, xMax];
-
-  var yDomain = [yMin, yMax];
-  var xScaleSeed = Math.max.apply(null, [Math.abs(xMin), Math.abs(xMax)]);
-  var yScaleSeed = Math.max.apply(null, [Math.abs(yMin), Math.abs(yMax)]);
-
-  var xScaleDigits = Math.floor(Math.log(xScaleSeed) / Math.LN10 + 1);
-
-  var yScaleDigits = Math.floor(Math.log(yScaleSeed) / Math.LN10 + 1);
-
-  var xScale = d3
-    .scaleLinear()
-    .domain(xDomain)
-    .range([paddingmarginxleft, w - paddingmarginxright]);
-  var yScale = d3
-    .scaleLinear()
-    .domain(yDomain)
-    .range([h - paddingmarginybottom, paddingmarginytop]);
-
-  var xTicks = 10;
-  var yTicks = 5;
-  var tickFormatSubx = function (d) {
-    return tickFormatSub(d, xScaleDigits);
-  };
-  var tickFormatSuby = function (d) {
-    return tickFormatSub(d, yScaleDigits);
-  };
-  var tickFormatSub = function (d, digitsCount) {
-    var adjDigs = Math.max.apply(null, [0, digitsCount - 2]);
-    var reduction = Math.floor(adjDigs / 3);
-    var scaleExtension = { 0: "", 1: "k", 2: "mm", 3: "bn", 4: "tn" };
-    return d / Math.pow(10, reduction * 3) + scaleExtension[String(reduction)];
-  };
-  var xAxis = d3
-    .axisBottom(xScale)
-
-    .ticks(xTicks)
-    .tickFormat(function (d) {
-      return tickFormatSubx(d);
-    }); //removes commas
-  var yAxis = d3
-    .axisLeft(yScale)
-
-    .ticks(yTicks)
-    .tickFormat(function (d) {
-      return tickFormatSuby(d);
-    }); //removes commas
-
-  function make_x_axis() {
-    return d3
-      .axisBottom(xScale)
-
-      .ticks(xTicks);
-  }
-
-  function make_y_axis() {
-    return d3
-      .axisLeft(yScale)
-
-      .ticks(yTicks);
-  }
-
-  var svg = d3
-    .select("#chartdiv")
-
-    .append("svg")
-    .attr("width", w)
-    .attr("height", h);
-
-  var gridPathStyle = { "stroke-width": "0", fill: "none", opacity: "1" };
-
-  var gridTickStyle = { stroke: "lightgrey", opacity: "1" };
-
-  svg.append("rect").attr("width", w).attr("height", h).attr("fill", "white");
-
-  var xGridAppend = svg
-    .append("g")
-    .attr("class", "grid")
-    .attr("transform", "translate(0," + (h - paddingmarginybottom) + ")")
-    .call(
-      make_x_axis()
-        .tickSize(-h + (paddingmarginybottom + paddingmarginytop))
-        .tickFormat(""),
-    );
-
-  xGridAppend.selectAll(".grid path").call(applyStyles, gridPathStyle);
-  xGridAppend.selectAll(".grid .tick").call(applyStyles, gridTickStyle);
-
-  var yGridAppend = svg
-    .append("g")
-    .attr("class", "grid")
-    .attr("transform", "translate(" + paddingmarginxleft + ",0)")
-    .call(
-      make_y_axis()
-        .tickSize(-w + (paddingmarginxleft + paddingmarginxright))
-        .tickFormat(""),
-    );
-
-  yGridAppend.selectAll(".grid path").call(applyStyles, gridPathStyle);
-  yGridAppend.selectAll(".grid .tick").call(applyStyles, gridTickStyle);
-
+  const container = document.getElementById("chartdiv");
+  const tooltip = document.getElementById("point");
+  tooltip.style.opacity = 0;
   state.lineMatch = state.lineTypes.indexOf(state.lineType);
-
-  var line = d3
-    .line()
-    .x(function (d) {
-      return xScale(d[0]);
-    })
-    .y(function (d) {
-      return yScale(d[1]);
-    })
-
-    .curve(d3.curveBasis);
-
-  var legendStyle = { font: "12px sans-serif" };
-
-  svg.style("pointer-events", "none");
-  var mouseOverFunction = function (event, d) {
-    const rect = document.getElementById("main").getBoundingClientRect();
-    const lines = [d[3] + ": " + d[0], d[4] + ": " + d[1]];
-    if (d[5]) lines.push(d[5] + ": " + d[2]);
-    div
-      .interrupt()
-      .text(lines.join("\n"))
-      .style("white-space", "pre")
-      .style("pointer-events", "none")
-      .style("opacity", 0.9)
-      .style("left", event.clientX - rect.left + "px")
-      .style("top", event.clientY - rect.top - 35 + "px");
-  };
-  var mouseOutFunction = function () {
-    div.transition().duration(100).style("opacity", 0);
-  };
-  var mousexVal = function (d) {
-    return xScale(d[0]);
-  };
-  var mouseyVal = function (d) {
-    return yScale(d[1]);
-  };
-  var dotSize = function (d) {
-    return Math.sqrt(d[2] * state.dotRatio[i] + state.dotShift[i]);
-  };
-
-  for (i = 0; i < state.points.length; i++) {
-    svg
-      .selectAll("circle" + i)
-      .data(state.points[i])
-      .enter()
-      .append("circle")
-      .attr("cx", mousexVal)
-      .attr("cy", mouseyVal)
-
-      .attr("r", dotSize)
-      .style("fill", state.d3colours[i])
-      .style("pointer-events", "all")
-      .on("mouseover", mouseOverFunction)
-      .on("mouseout", mouseOutFunction);
-
-    var legendx = 50;
-    var legendy = h - paddingmarginybottom + paddingmarginytop + i * 20 + 10;
-
-    var legendSize = 5;
-
-    svg
-      .selectAll("legendIcon" + i)
-      .data([1])
-      .enter()
-      .append("circle")
-      .attr("cx", legendx)
-      .attr("cy", legendy)
-      .attr("r", legendSize)
-      .style("fill", state.d3colours[i]);
-
-    svg
-      .append("svg:text")
-      .attr("class", "x label")
-      .attr("x", legendx + legendSize)
-      .attr("y", legendy)
-      .text(state.legendText[i])
-      .attr("text-anchor", "start")
-      .attr("dy", ".35em")
-      .call(applyStyles, legendStyle);
-
-    svg
-      .append("path")
-      .datum(state.lineData[i][state.lineMatch] || [])
-      .attr("class", "line")
-      .attr("d", line)
-
-      .attr("fill", "none")
-      .attr("stroke", "black")
-      .attr("stroke-width", "2");
+  const lines = state.legendText.map((name, i) => ({
+    name,
+    stroke: colour(i),
+  }));
+  const width = Math.max(340, container.clientWidth);
+  const left = 90,
+    right = width - 44,
+    top = 25;
+  const bottom = top + Math.max(220, Math.round((right - left) * 0.62));
+  const warnings = [];
+  if (state.xAxisProblem) warnings.push("Warning: X axis units do not match");
+  if (state.yAxisProblem) warnings.push("Warning: Y axis units do not match");
+  const svg = chart(
+    container,
+    width,
+    bottom + 70 + 20 * (lines.length + warnings.length),
+    state.legendText.join(", "),
+  );
+  let xMin = Infinity,
+    xMax = -Infinity,
+    yMin = Infinity,
+    yMax = -Infinity;
+  for (const points of state.points) {
+    for (const [x, y] of points) {
+      xMin = Math.min(xMin, x);
+      xMax = Math.max(xMax, x);
+      yMin = Math.min(yMin, y);
+      yMax = Math.max(yMax, y);
+    }
   }
-
-  if (state.yAxisProblem === 1) {
-    svg
-      .append("text")
-      .attr("class", "x label")
-      .attr("x", w / 2)
-      .attr("y", h / 2)
-      .text("Warning: Y axis units do not match")
-      .attr("text-anchor", "start")
-      .attr("dy", ".35em")
-      .call(applyStyles, legendStyle);
+  const x = scale(xMin, xMax, left, right);
+  const y = scale(yMin, yMax, bottom, top);
+  grid(
+    svg,
+    left,
+    top,
+    right,
+    bottom,
+    ticks(xMin, xMax, Math.max(2, Math.floor((right - left) / 78)), x),
+    ticks(yMin, yMax, 5, y),
+  );
+  const title = add(
+    svg,
+    "text",
+    { x: (left + right) / 2, y: bottom + 40, "text-anchor": "middle" },
+    state.xAxisName,
+  );
+  const vertical = add(
+    svg,
+    "text",
+    {
+      x: -(top + bottom) / 2,
+      y: 15,
+      transform: "rotate(-90)",
+      "text-anchor": "middle",
+    },
+    state.yAxisName,
+  );
+  for (const [label, space] of [
+    [title, width - 24],
+    [vertical, bottom - top],
+  ]) {
+    if (label.getComputedTextLength() > space) {
+      label.setAttribute("textLength", space);
+      label.setAttribute("lengthAdjust", "spacingAndGlyphs");
+    }
   }
-  if (state.xAxisProblem === 1) {
-    svg
-      .append("text")
-      .attr("class", "x label")
-      .attr("x", w / 2)
-      .attr("y", h / 2 - 50)
-      .text("Warning: X axis units do not match")
-      .attr("text-anchor", "start")
-      .attr("dy", ".35em")
-      .call(applyStyles, legendStyle);
-  }
-
-  var axisStyle = {
-    fill: "none",
-    stroke: "black",
-    "stroke-width": "1px",
-    "shape-rendering": "crispEdges",
-    font: "12px sans-serif",
-  };
-
-  var xAxisAppend = svg
-    .append("g")
-    .attr("class", "axis")
-    .attr("transform", "translate(0," + (h - paddingmarginybottom) + ")")
-    .call(xAxis);
-  xAxisAppend.selectAll(".axis line, .axis path").call(applyStyles, axisStyle);
-  xAxisAppend.selectAll("text").style({ font: "12px sans-serif" });
-  var yAxisAppend = svg
-    .append("g")
-    .attr("class", "axis")
-    .attr("transform", "translate(" + paddingmarginxleft + ",0)")
-    .call(yAxis);
-  yAxisAppend.selectAll(".axis line, .axis path").call(applyStyles, axisStyle);
-  yAxisAppend.selectAll("text").style({ font: "12px sans-serif" });
-
-  var labelStyle = { font: "12px sans-serif" };
-  for (i = 0; i < state.xlabel.length; i++) {
-    svg
-      .append("svg:text")
-      .attr("class", "x label")
-
-      .attr("x", w / 2)
-      .attr(
-        "y",
-        10 +
-          h -
-          paddingmarginybottom +
-          paddingmarginytop +
-          13 * (i - state.xlabel.length),
-      )
-      .text(state.xlabel[i])
-      .attr("text-anchor", "middle")
-      .call(applyStyles, labelStyle);
-  }
-
-  for (i = 0; i < state.ylabel.length; i++) {
-    svg
-      .append("text")
-      .attr("class", "y label")
-      .attr("text-anchor", "middle")
-
-      .attr("x", -(h - paddingmarginybottom + paddingmarginytop) / 2)
-      .attr("dy", 20 + (i + 1) * 20)
-      .attr("transform", "rotate(-90)")
-      .attr("text-anchor", "middle")
-      .text(state.ylabel[i])
-      .call(applyStyles, labelStyle);
-  }
+  const clip = add(add(svg, "defs", {}), "clipPath", { id: "plotBounds" });
+  add(clip, "rect", {
+    x: left,
+    y: top,
+    width: right - left,
+    height: bottom - top,
+  });
+  state.points.forEach((points, i) => {
+    const stroke = lines[i].stroke;
+    // The regression calculation already samples the curve at 101 positions.
+    const fit = state.lineData[i][state.lineMatch];
+    if (
+      fit.length &&
+      fit.every(([a, b]) => Number.isFinite(x(a)) && Number.isFinite(y(b)))
+    ) {
+      add(svg, "polyline", {
+        points: fit.map(([a, b]) => x(a) + "," + y(b)).join(" "),
+        fill: "none",
+        stroke,
+        "stroke-width": 2,
+        "clip-path": "url(#plotBounds)",
+        "pointer-events": "none",
+      });
+    }
+    for (const [a, b, size, xName, yName, sizeName] of points) {
+      const area = size * state.dotRatio[i] + state.dotShift[i];
+      const dot = add(svg, "circle", {
+        cx: x(a),
+        cy: y(b),
+        r: area > 0 ? Math.sqrt(area) : 5,
+        fill: stroke,
+      });
+      const values = [xName + ": " + a, yName + ": " + b];
+      if (sizeName) values.push(sizeName + ": " + size);
+      dot.addEventListener("pointerenter", (event) => {
+        const rect = document.getElementById("main").getBoundingClientRect();
+        tooltip.textContent = values.join("\n");
+        tooltip.style.whiteSpace = "pre-line";
+        tooltip.style.opacity = 1;
+        tooltip.style.left =
+          Math.max(
+            0,
+            Math.min(
+              rect.width - tooltip.offsetWidth,
+              event.clientX - rect.left + 8,
+            ),
+          ) + "px";
+        tooltip.style.top =
+          event.clientY - rect.top - tooltip.offsetHeight - 8 + "px";
+      });
+      dot.addEventListener("pointerleave", () => {
+        tooltip.style.opacity = 0;
+      });
+    }
+  });
+  legend(svg, lines, bottom + 60);
+  warnings.forEach((warning, i) =>
+    add(
+      svg,
+      "text",
+      { x: 16, y: bottom + 64 + 20 * (lines.length + i), fill: "#ab2835" },
+      warning,
+    ),
+  );
 };
 
 state.JSONToCSVConvertor = function () {
@@ -822,9 +594,4 @@ export function downloadGraph() {
   image.src =
     "data:image/svg+xml;charset=utf-8," +
     encodeURIComponent(new XMLSerializer().serializeToString(svg));
-}
-
-function applyStyles(selection, styles) {
-  for (const [name, value] of Object.entries(styles))
-    selection.style(name, value);
 }

@@ -124,7 +124,7 @@ db.collection("jsonalls")
   });
 
 //FAVOURITE OBJECT
-var favouriteObject = {};
+var favouriteObject = [];
 var favInit = function () {
   // note this returns an array of all entries listed as favourites. Be it 1, 0 or whatever.
   DataSerie.find({ Favourite: "1" }, "label Favourite")
